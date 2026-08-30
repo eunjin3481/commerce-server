@@ -68,23 +68,43 @@ src/main/java/com/commerce/server/
 │   │   └── service/
 │   │       └── MemberService.java            # 회원가입, 로그인, 재발급, 로그아웃 비즈니스 로직
 │   │
-│   └── product/
+│   ├── product/
+│   │   ├── controller/
+│   │   │   └── ProductController.java        # 상품 등록, 목록 조회, 상세 조회 엔드포인트
+│   │   ├── dto/
+│   │   │   ├── request/
+│   │   │   │   └── ProductCreateRequest.java # 상품 등록 요청 (이름, 가격, 설명, 초기 재고)
+│   │   │   └── response/
+│   │   │       ├── ProductDetailResponse.java # 상품 상세 응답 (설명·재고 포함)
+│   │   │       └── ProductListResponse.java   # 상품 목록 응답 (설명 제외, 재고 포함)
+│   │   ├── entity/
+│   │   │   ├── Product.java                   # 상품 엔티티
+│   │   │   └── Stock.java                     # 재고 엔티티 (@Version 낙관적 락)
+│   │   ├── repository/
+│   │   │   ├── ProductRepository.java         # 상품 레포지토리 (Stock JOIN FETCH 쿼리)
+│   │   │   └── StockRepository.java           # 재고 레포지토리
+│   │   └── service/
+│   │       └── ProductService.java            # 상품 등록, 목록·상세 조회 비즈니스 로직
+│   │
+│   └── order/
 │       ├── controller/
-│       │   └── ProductController.java        # 상품 등록, 목록 조회, 상세 조회 엔드포인트
+│       │   └── OrderController.java          # 주문 생성, 목록·상세 조회, 취소 엔드포인트
 │       ├── dto/
 │       │   ├── request/
-│       │   │   └── ProductCreateRequest.java # 상품 등록 요청 (이름, 가격, 설명, 초기 재고)
+│       │   │   ├── OrderCreateRequest.java   # 주문 생성 요청 (상품 ID + 수량 목록)
+│       │   │   └── OrderItemRequest.java     # 주문 상품 요청 단건
 │       │   └── response/
-│       │       ├── ProductDetailResponse.java # 상품 상세 응답 (설명·재고 포함)
-│       │       └── ProductListResponse.java   # 상품 목록 응답 (설명 제외, 재고 포함)
+│       │       ├── OrderResponse.java        # 주문 상세 응답 (상품 목록 포함)
+│       │       ├── OrderItemResponse.java    # 주문 상품 응답 단건
+│       │       └── OrderListResponse.java    # 주문 목록 응답 (상품 목록 제외)
 │       ├── entity/
-│       │   ├── Product.java                   # 상품 엔티티
-│       │   └── Stock.java                     # 재고 엔티티 (@Version 낙관적 락)
+│       │   ├── Order.java                    # 주문 엔티티 (@Table(name="orders"))
+│       │   ├── OrderItem.java                # 주문 상품 엔티티 (가격 스냅샷 저장)
+│       │   └── OrderStatus.java              # 주문 상태 enum (PENDING, PAID, CANCELLED)
 │       ├── repository/
-│       │   ├── ProductRepository.java         # 상품 레포지토리 (Stock JOIN FETCH 쿼리)
-│       │   └── StockRepository.java           # 재고 레포지토리
+│       │   └── OrderRepository.java          # 주문 레포지토리 (OrderItem JOIN FETCH 쿼리)
 │       └── service/
-│           └── ProductService.java            # 상품 등록, 목록·상세 조회 비즈니스 로직
+│           └── OrderService.java             # 주문 생성·조회·취소, 재고 차감·복원 비즈니스 로직
 │
 └── global/
     ├── common/

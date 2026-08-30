@@ -50,4 +50,12 @@ public class Stock extends BaseEntity {
         }
         this.quantity -= amount;
     }
+
+    /**
+     * 재고 복원 — 주문 취소 시 차감했던 수량을 되돌림
+     * @param amount 복원할 수량
+     */
+    public void increase(int amount) {
+        this.quantity += amount;
+    }
 }

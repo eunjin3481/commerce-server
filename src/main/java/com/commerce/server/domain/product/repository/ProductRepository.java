@@ -23,4 +23,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
      */
     @Query("SELECT p FROM Product p JOIN FETCH p.stock WHERE p.id = :id")
     Optional<Product> findByIdWithStock(Long id);
+
+    /**
+     * 상품 ID 목록으로 Stock과 함께 일괄 조회
+     */
+    @Query("SELECT p FROM Product p JOIN FETCH p.stock WHERE p.id IN :ids")
+    List<Product> findAllByIdInWithStock(List<Long> ids);
 }
