@@ -34,3 +34,54 @@ docker compose up -d
 **3. API 문서 확인**
 
 `http://localhost:8080/swagger-ui/index.html`
+
+**4. API 테스트 UI**
+
+`http://localhost:8080/index.html`
+
+---
+
+## 프로젝트 구조
+
+```
+src/main/java/com/commerce/server/
+│
+├── ServerApplication.java
+│
+├── domain/
+│   └── member/
+│       ├── controller/
+│       │   └── MemberController.java       # 회원가입, 로그인, 토큰 재발급, 로그아웃 엔드포인트
+│       ├── dto/
+│       │   ├── request/
+│       │   │   ├── LoginRequest.java        # 로그인 요청 (이메일, 비밀번호)
+│       │   │   ├── ReissueRequest.java      # 토큰 재발급 요청 (refreshToken)
+│       │   │   └── SignUpRequest.java       # 회원가입 요청 (이름, 이메일, 비밀번호)
+│       │   └── response/
+│       │       └── LoginResponse.java       # 로그인 응답 (accessToken, refreshToken)
+│       ├── entity/
+│       │   ├── Member.java                  # 회원 엔티티
+│       │   └── RefreshToken.java            # Refresh Token 엔티티 (회원당 1개, rotate 방식)
+│       ├── repository/
+│       │   ├── MemberRepository.java        # 회원 레포지토리
+│       │   └── RefreshTokenRepository.java  # Refresh Token 레포지토리
+│       └── service/
+│           └── MemberService.java           # 회원가입, 로그인, 재발급, 로그아웃 비즈니스 로직
+│
+└── global/
+    ├── common/
+    │   ├── ApiResponse.java                 # 공통 응답 래퍼 (success, data, message)
+    │   ├── BaseEntity.java                  # 공통 엔티티 베이스 (createdAt, updatedAt)
+    │   └── ErrorCode.java                   # 비즈니스 예외 코드 enum
+    ├── config/
+    │   ├── JpaConfig.java                   # JPA Auditing 활성화
+    │   ├── SecurityConfig.java              # Spring Security 설정 (JWT 필터, 경로 인가)
+    │   └── SwaggerConfig.java               # Swagger 설정 (JWT 인증 헤더 전역 등록)
+    ├── exception/
+    │   ├── CustomException.java             # 비즈니스 예외 (ErrorCode 포함)
+    │   └── GlobalExceptionHandler.java      # 전역 예외 처리 (@RestControllerAdvice)
+    ├── security/
+    │   └── JwtAuthenticationFilter.java     # JWT 검증 필터 (SecurityContext에 memberId 저장)
+    └── util/
+        └── JwtUtil.java                     # JWT 생성, 검증, 파싱 유틸
+```
