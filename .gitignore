@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+build/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# Spring Boot 설정 (시크릿)
+application-local.yml
+application-local.properties
+application-secret.yml
+application-secret.properties
+.env
+.env.*
+
+# 로그
+*.log
+logs/
+
+# 프로젝트 내부 문서
+CLAUDE.md
+docs/
+
+# macOS
+.DS_Store
+
+# 컴파일 결과물
+*.class
