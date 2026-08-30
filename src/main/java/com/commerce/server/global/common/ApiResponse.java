@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 모든 API 응답의 공통 래퍼. success/data/message 필드로 구성되며 팩토리 메서드로 생성한다.
+ * 모든 API 응답의 공통 래퍼 — success/data/message 필드로 구성되며 팩토리 메서드로 생성
  */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -22,7 +22,7 @@ public class ApiResponse<T> {
     }
 
     /**
-     * 데이터가 있는 성공 응답을 반환한다.
+     * 데이터가 있는 성공 응답 반환
      *
      * @param data 응답 데이터
      * @return 성공 응답
@@ -32,7 +32,7 @@ public class ApiResponse<T> {
     }
 
     /**
-     * 데이터가 없는 성공 응답을 반환한다.
+     * 데이터가 없는 성공 응답 반환
      *
      * @return 성공 응답
      */
@@ -41,7 +41,7 @@ public class ApiResponse<T> {
     }
 
     /**
-     * 실패 응답을 반환한다.
+     * 실패 응답 반환
      *
      * @param message 오류 메시지
      * @return 실패 응답

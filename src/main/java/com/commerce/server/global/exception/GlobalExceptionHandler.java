@@ -9,17 +9,14 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * 전역 예외 처리기. CustomException, Validation 오류, 미처리 예외를 ApiResponse 형태로 변환한다.
+ * 전역 예외 처리기 — CustomException, Validation 오류, 미처리 예외를 ApiResponse 형태로 변환
  */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     /**
-     * 비즈니스 예외를 처리한다. ErrorCode의 HTTP 상태와 메시지를 그대로 응답한다.
-     *
-     * @param e 발생한 CustomException
-     * @return ErrorCode에 정의된 상태코드와 메시지
+     * 비즈니스 예외 처리 — ErrorCode의 HTTP 상태와 메시지를 그대로 응답
      */
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<ApiResponse<Void>> handleCustomException(CustomException e) {
@@ -30,15 +27,13 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * @Valid 검증 실패 시 첫 번째 필드 오류 메시지를 반환한다.
-     *
-     * @param e 발생한 MethodArgumentNotValidException
-     * @return 400 Bad Request + 첫 번째 필드 오류 메시지
+     * @Valid 검증 실패 처리 — 여러 필드 오류 중 첫 번째만 반환해 응답을 단순하게 유지
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidationException(MethodArgumentNotValidException e) {
         String message = e.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                // 여러 오류를 한 번에 노출하면 클라이언트 처리 복잡도가 높아지므로 첫 번째만 반환
                 .findFirst()
                 .orElse(ErrorCode.INVALID_INPUT_VALUE.getMessage());
         return ResponseEntity
@@ -47,10 +42,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 처리되지 않은 예외를 500으로 응답한다. 예외는 로그로 기록한다.
-     *
-     * @param e 발생한 Exception
-     * @return 500 Internal Server Error
+     * 처리되지 않은 예외를 500으로 응답 — 내부 오류 상세는 로그로만 기록하고 클라이언트에 노출하지 않음
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
