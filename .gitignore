@@ -8,8 +8,6 @@ build/
 out/
 
 # Spring Boot 설정 (시크릿)
-application-local.yml
-application-local.properties
 application-secret.yml
 application-secret.properties
 .env
