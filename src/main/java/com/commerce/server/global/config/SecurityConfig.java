@@ -4,6 +4,7 @@ import com.commerce.server.global.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -44,7 +45,13 @@ public class SecurityConfig {
                                 "/api/auth/reissue",
                                 "/*.html"
                         ).permitAll()
-                        // 그 외 모든 요청(로그아웃 포함)은 JWT 인증 필요
+                        // 상품 목록/상세 조회는 비로그인 허용
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/products",
+                                "/api/products/**"
+                        ).permitAll()
+                        // 그 외 모든 요청(상품 등록, 로그아웃 등)은 JWT 인증 필요
                         .anyRequest().authenticated()
                 )
                 // UsernamePasswordAuthenticationFilter 이전에 JWT 필터를 실행해 토큰 기반 인증 처리

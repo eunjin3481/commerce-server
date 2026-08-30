@@ -49,24 +49,42 @@ src/main/java/com/commerce/server/
 ├── ServerApplication.java
 │
 ├── domain/
-│   └── member/
+│   ├── member/
+│   │   ├── controller/
+│   │   │   └── MemberController.java        # 회원가입, 로그인, 토큰 재발급, 로그아웃 엔드포인트
+│   │   ├── dto/
+│   │   │   ├── request/
+│   │   │   │   ├── LoginRequest.java         # 로그인 요청 (이메일, 비밀번호)
+│   │   │   │   ├── ReissueRequest.java       # 토큰 재발급 요청 (refreshToken)
+│   │   │   │   └── SignUpRequest.java        # 회원가입 요청 (이름, 이메일, 비밀번호)
+│   │   │   └── response/
+│   │   │       └── LoginResponse.java        # 로그인 응답 (accessToken, refreshToken)
+│   │   ├── entity/
+│   │   │   ├── Member.java                   # 회원 엔티티
+│   │   │   └── RefreshToken.java             # Refresh Token 엔티티 (회원당 1개, rotate 방식)
+│   │   ├── repository/
+│   │   │   ├── MemberRepository.java         # 회원 레포지토리
+│   │   │   └── RefreshTokenRepository.java   # Refresh Token 레포지토리
+│   │   └── service/
+│   │       └── MemberService.java            # 회원가입, 로그인, 재발급, 로그아웃 비즈니스 로직
+│   │
+│   └── product/
 │       ├── controller/
-│       │   └── MemberController.java       # 회원가입, 로그인, 토큰 재발급, 로그아웃 엔드포인트
+│       │   └── ProductController.java        # 상품 등록, 목록 조회, 상세 조회 엔드포인트
 │       ├── dto/
 │       │   ├── request/
-│       │   │   ├── LoginRequest.java        # 로그인 요청 (이메일, 비밀번호)
-│       │   │   ├── ReissueRequest.java      # 토큰 재발급 요청 (refreshToken)
-│       │   │   └── SignUpRequest.java       # 회원가입 요청 (이름, 이메일, 비밀번호)
+│       │   │   └── ProductCreateRequest.java # 상품 등록 요청 (이름, 가격, 설명, 초기 재고)
 │       │   └── response/
-│       │       └── LoginResponse.java       # 로그인 응답 (accessToken, refreshToken)
+│       │       ├── ProductDetailResponse.java # 상품 상세 응답 (설명·재고 포함)
+│       │       └── ProductListResponse.java   # 상품 목록 응답 (설명 제외, 재고 포함)
 │       ├── entity/
-│       │   ├── Member.java                  # 회원 엔티티
-│       │   └── RefreshToken.java            # Refresh Token 엔티티 (회원당 1개, rotate 방식)
+│       │   ├── Product.java                   # 상품 엔티티
+│       │   └── Stock.java                     # 재고 엔티티 (@Version 낙관적 락)
 │       ├── repository/
-│       │   ├── MemberRepository.java        # 회원 레포지토리
-│       │   └── RefreshTokenRepository.java  # Refresh Token 레포지토리
+│       │   ├── ProductRepository.java         # 상품 레포지토리 (Stock JOIN FETCH 쿼리)
+│       │   └── StockRepository.java           # 재고 레포지토리
 │       └── service/
-│           └── MemberService.java           # 회원가입, 로그인, 재발급, 로그아웃 비즈니스 로직
+│           └── ProductService.java            # 상품 등록, 목록·상세 조회 비즈니스 로직
 │
 └── global/
     ├── common/
