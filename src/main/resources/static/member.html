@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>회원 API 테스트</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: sans-serif; background: #f5f5f5; padding: 24px; }
+        h1 { font-size: 20px; margin-bottom: 20px; }
+        h2 { font-size: 15px; margin-bottom: 12px; color: #333; }
+        .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+        .token-box { background: #f0f4ff; border-radius: 6px; padding: 12px; margin-bottom: 8px; word-break: break-all; font-size: 13px; }
+        .token-box span { color: #888; }
+        .label { font-size: 12px; color: #666; margin-bottom: 4px; }
+        input { display: block; width: 100%; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+        .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        button { padding: 8px 18px; background: #4f6ef7; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; }
+        button.danger { background: #e74c3c; }
+        button.secondary { background: #6c757d; }
+        pre { margin-top: 12px; background: #1e1e1e; color: #d4d4d4; padding: 12px; border-radius: 5px; font-size: 13px; white-space: pre-wrap; min-height: 40px; }
+    </style>
+</head>
+<body>
+
+<h1>회원 API 테스트</h1>
+
+<div class="card">
+    <h2>저장된 토큰</h2>
+    <div class="label">Access Token</div>
+    <div class="token-box" id="accessTokenDisplay"><span>로그인 후 표시됩니다.</span></div>
+    <div class="label">Refresh Token</div>
+    <div class="token-box" id="refreshTokenDisplay"><span>로그인 후 표시됩니다.</span></div>
+    <div class="btn-row">
+        <button class="danger" onclick="clearTokens()">토큰 삭제</button>
+    </div>
+</div>
+
+<div class="card">
+    <h2>회원가입 POST /api/auth/signup</h2>
+    <input type="text" id="signupName" placeholder="이름">
+    <input type="email" id="signupEmail" placeholder="이메일">
+    <input type="password" id="signupPassword" placeholder="비밀번호 (8자 이상)">
+    <button onclick="signUp()">회원가입</button>
+    <pre id="signupResult"></pre>
+</div>
+
+<div class="card">
+    <h2>로그인 POST /api/auth/login</h2>
+    <input type="email" id="loginEmail" placeholder="이메일">
+    <input type="password" id="loginPassword" placeholder="비밀번호">
+    <button onclick="login()">로그인</button>
+    <pre id="loginResult"></pre>
+</div>
+
+<div class="card">
+    <h2>토큰 재발급 POST /api/auth/reissue</h2>
+    <p style="font-size: 13px; color: #555; margin-bottom: 12px;">저장된 Refresh Token으로 Access Token + Refresh Token 재발급</p>
+    <div class="btn-row">
+        <button onclick="reissue()">재발급</button>
+    </div>
+    <pre id="reissueResult"></pre>
+</div>
+
+<div class="card">
+    <h2>로그아웃 POST /api/auth/logout</h2>
+    <p style="font-size: 13px; color: #555; margin-bottom: 12px;">서버에서 Refresh Token 삭제 — Access Token은 만료 시까지 유효</p>
+    <div class="btn-row">
+        <button class="danger" onclick="logout()">로그아웃</button>
+    </div>
+    <pre id="logoutResult"></pre>
+</div>
+
+<script>
+    const BASE = '';
+
+    function getAccessToken() { return localStorage.getItem('accessToken'); }
+    function getRefreshToken() { return localStorage.getItem('refreshToken'); }
+
+    function saveTokens(accessToken, refreshToken) {
+        localStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('refreshToken', refreshToken);
+        document.getElementById('accessTokenDisplay').textContent = accessToken;
+        document.getElementById('refreshTokenDisplay').textContent = refreshToken;
+    }
+
+    function clearTokens() {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        document.getElementById('accessTokenDisplay').innerHTML = '<span>로그인 후 표시됩니다.</span>';
+        document.getElementById('refreshTokenDisplay').innerHTML = '<span>로그인 후 표시됩니다.</span>';
+    }
+
+    function display(id, data) {
+        document.getElementById(id).textContent = JSON.stringify(data, null, 2);
+    }
+
+    window.onload = () => {
+        const at = getAccessToken();
+        const rt = getRefreshToken();
+        if (at) document.getElementById('accessTokenDisplay').textContent = at;
+        if (rt) document.getElementById('refreshTokenDisplay').textContent = rt;
+    };
+
+    async function signUp() {
+        const res = await fetch(`${BASE}/api/auth/signup`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: document.getElementById('signupName').value,
+                email: document.getElementById('signupEmail').value,
+                password: document.getElementById('signupPassword').value,
+            })
+        });
+        display('signupResult', await res.json());
+    }
+
+    async function login() {
+        const res = await fetch(`${BASE}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('loginEmail').value,
+                password: document.getElementById('loginPassword').value,
+            })
+        });
+        const data = await res.json();
+        display('loginResult', data);
+        if (data.success) saveTokens(data.data.accessToken, data.data.refreshToken);
+    }
+
+    async function reissue() {
+        const refreshToken = getRefreshToken();
+        if (!refreshToken) { alert('저장된 Refresh Token이 없습니다. 먼저 로그인하세요.'); return; }
+
+        const res = await fetch(`${BASE}/api/auth/reissue`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken })
+        });
+        const data = await res.json();
+        display('reissueResult', data);
+        if (data.success) saveTokens(data.data.accessToken, data.data.refreshToken);
+    }
+
+    async function logout() {
+        const accessToken = getAccessToken();
+        if (!accessToken) { alert('로그인 상태가 아닙니다.'); return; }
+
+        const res = await fetch(`${BASE}/api/auth/logout`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${accessToken}` }
+        });
+        const data = await res.json();
+        display('logoutResult', data);
+        if (data.success) clearTokens();
+    }
+</script>
+</body>
+</html>
