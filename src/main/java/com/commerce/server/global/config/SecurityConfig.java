@@ -51,6 +51,8 @@ public class SecurityConfig {
                                 "/api/products",
                                 "/api/products/**"
                         ).permitAll()
+                        // k6 부하 테스트용 — 인증 없이 동시성 전략 비교 가능
+                        .requestMatchers("/api/test/stock/**").permitAll()
                         // 그 외 모든 요청(상품 등록, 로그아웃 등)은 JWT 인증 필요
                         .anyRequest().authenticated()
                 )

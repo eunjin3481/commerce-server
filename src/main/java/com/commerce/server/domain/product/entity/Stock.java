@@ -58,4 +58,12 @@ public class Stock extends BaseEntity {
     public void increase(int amount) {
         this.quantity += amount;
     }
+
+    /**
+     * 재고 초기화 — 부하 테스트 전 기준값 세팅용
+     * @param quantity 초기화할 수량
+     */
+    public void reset(int quantity) {
+        this.quantity = quantity;
+    }
 }

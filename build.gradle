@@ -34,6 +34,9 @@ dependencies {
 	// Swagger
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9'
 
+	// Redis / Redisson
+	implementation 'org.redisson:redisson:3.32.0'
+
 	// DB
 	runtimeOnly 'com.mysql:mysql-connector-j'
 

@@ -41,10 +41,12 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse create(Long memberId, OrderCreateRequest request) {
-        // 요청 상품 ID 목록 추출
+        // productId 오름차순 정렬 — 여러 트랜잭션이 항상 같은 순서로 재고 락을 획득해 데드락 방지
         List<Long> productIds = request
                 .getItems().stream()
-                .map(OrderItemRequest::getProductId).toList();
+                .map(OrderItemRequest::getProductId)
+                .sorted()
+                .toList();
 
         // 상품 + 재고 일괄 조회 — N+1 방지를 위해 IN 쿼리로 한 번에 조회 후 Map으로 변환
         Map<Long, Product> productMap = productRepository
@@ -134,10 +136,12 @@ public class OrderService {
         // PENDING이 아니면 예외 — PAID 취소는 결제 환불 처리 선행 필요
         order.cancel();
 
-        // 취소 상품의 product ID 목록 추출
+        // productId 오름차순 정렬 — 생성과 취소가 동일한 락 순서를 유지해 데드락 방지
         List<Long> productIds = order
                 .getItems().stream()
-                .map(item -> item.getProduct().getId()).toList();
+                .map(item -> item.getProduct().getId())
+                .sorted()
+                .toList();
 
         // 재고 일괄 조회 — OrderItem별 개별 조회 시 N+1 발생하므로 IN 쿼리로 한 번에 처리
         Map<Long, Stock> stockMap = stockRepository.findByProductIdIn(productIds)

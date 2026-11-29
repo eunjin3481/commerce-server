@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>재고 동시성 테스트</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: sans-serif; background: #f5f5f5; padding: 24px; max-width: 720px; }
+        h1 { font-size: 20px; margin-bottom: 4px; }
+        .subtitle { color: #888; font-size: 13px; margin-bottom: 20px; }
+        h2 { font-size: 15px; margin-bottom: 12px; color: #333; }
+        .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+        input, select { display: block; width: 100%; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+        .row { display: flex; gap: 8px; }
+        .row input, .row select { margin-bottom: 0; }
+        button { padding: 8px 18px; background: #4f6ef7; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; }
+        button:disabled { background: #aaa; cursor: not-allowed; }
+        button.secondary { background: #6c757d; }
+        button.danger { background: #e74c3c; }
+        pre { margin-top: 12px; background: #1e1e1e; color: #d4d4d4; padding: 12px; border-radius: 5px; font-size: 13px; white-space: pre-wrap; min-height: 40px; }
+        a { color: #4f6ef7; font-size: 13px; }
+
+        /* 재고 현황 배지 */
+        .stock-badge { display: inline-block; font-size: 28px; font-weight: bold; padding: 8px 20px;
+            border-radius: 8px; background: #f0f4ff; color: #4f6ef7; min-width: 80px; text-align: center; }
+
+        /* 결과 요약 */
+        .result-summary { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+        .stat { flex: 1; min-width: 120px; background: #f8f9fa; border-radius: 6px; padding: 12px;
+            text-align: center; }
+        .stat .value { font-size: 24px; font-weight: bold; }
+        .stat .label { font-size: 12px; color: #888; margin-top: 2px; }
+        .stat.success .value { color: #27ae60; }
+        .stat.fail .value { color: #e74c3c; }
+        .stat.stock .value { color: #4f6ef7; }
+        .stat.correct .value { color: #27ae60; }
+        .stat.incorrect .value { color: #e74c3c; }
+
+        /* 진행바 */
+        .progress-wrap { height: 8px; background: #eee; border-radius: 4px; margin-top: 12px; overflow: hidden; }
+        .progress-bar { height: 100%; background: #4f6ef7; border-radius: 4px; transition: width 0.2s; width: 0; }
+
+        /* 전략 설명 */
+        .strategy-desc { font-size: 12px; color: #888; margin-top: 4px; margin-bottom: 8px; padding: 6px 10px;
+            background: #f8f9fa; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<h1>재고 동시성 테스트</h1>
+<p class="subtitle">낙관적 락 · 비관적 락 · Redisson 분산락 · 락 없음 비교</p>
+
+<!-- 상품 ID + 현재 재고 -->
+<div class="card">
+    <h2>테스트 대상 상품</h2>
+    <div class="row" style="align-items: flex-end;">
+        <input type="number" id="productId" placeholder="상품 ID" value="1" style="max-width: 200px;">
+        <button class="secondary" onclick="loadStock()" style="height: 38px; white-space: nowrap;">재고 조회</button>
+    </div>
+    <div style="margin-top: 16px; display: flex; align-items: center; gap: 16px;">
+        <div>
+            <div style="font-size: 12px; color:#888; margin-bottom: 4px;">현재 재고</div>
+            <div class="stock-badge" id="currentStock">—</div>
+        </div>
+    </div>
+</div>
+
+<!-- 재고 초기화 -->
+<div class="card">
+    <h2>재고 초기화 POST /api/test/stock/{id}/reset</h2>
+    <div class="row">
+        <input type="number" id="resetQty" placeholder="초기화할 수량" value="100">
+        <button class="danger" onclick="resetStock()" style="height: 38px; white-space: nowrap;">초기화</button>
+    </div>
+    <pre id="resetResult"></pre>
+</div>
+
+<!-- 동시 요청 테스트 -->
+<div class="card">
+    <h2>동시 요청 테스트</h2>
+
+    <label style="font-size: 13px; color: #555; margin-bottom: 4px; display: block;">락 전략</label>
+    <select id="strategy" onchange="updateStrategyDesc()">
+        <option value="no-lock">락 없음 (no-lock) — 동시성 문제 재현</option>
+        <option value="optimistic">낙관적 락 (optimistic) — @Version + 재시도</option>
+        <option value="pessimistic">비관적 락 (pessimistic) — SELECT FOR UPDATE</option>
+        <option value="redisson">Redisson 분산락 (redisson) — Redis 분산락</option>
+    </select>
+    <div class="strategy-desc" id="strategyDesc">
+        락 없이 재고를 차감합니다. @Version이 있어도 재시도가 없으므로 충돌 시 요청이 실패하고 최종 재고가 맞지 않을 수 있습니다.
+    </div>
+
+    <div class="row" style="margin-bottom: 8px;">
+        <div style="flex: 1;">
+            <label style="font-size: 12px; color: #888;">동시 요청 수</label>
+            <input type="number" id="concurrency" value="100" min="1" max="500">
+        </div>
+        <div style="flex: 1;">
+            <label style="font-size: 12px; color: #888;">요청당 차감 수량</label>
+            <input type="number" id="decreaseQty" value="1" min="1">
+        </div>
+    </div>
+
+    <button id="runBtn" onclick="runConcurrentTest()">▶ 동시 요청 실행</button>
+
+    <div class="progress-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="result-summary" id="resultSummary" style="display:none;">
+        <div class="stat success">
+            <div class="value" id="successCount">0</div>
+            <div class="label">성공</div>
+        </div>
+        <div class="stat fail">
+            <div class="value" id="failCount">0</div>
+            <div class="label">실패</div>
+        </div>
+        <div class="stat">
+            <div class="value" id="successRate">0%</div>
+            <div class="label">성공률</div>
+        </div>
+        <div class="stat stock">
+            <div class="value" id="finalStock">—</div>
+            <div class="label">최종 재고</div>
+        </div>
+        <div class="stat" id="consistencyStat">
+            <div class="value" id="consistency">—</div>
+            <div class="label">데이터 정합성</div>
+        </div>
+        <div class="stat">
+            <div class="value" id="elapsed">—</div>
+            <div class="label">총 소요 시간</div>
+        </div>
+    </div>
+
+    <pre id="testLog" style="max-height: 200px; overflow-y: auto;"></pre>
+</div>
+
+<!-- 단건 테스트 -->
+<div class="card">
+    <h2>단건 차감 테스트</h2>
+    <div class="row" style="margin-bottom: 8px;">
+        <input type="number" id="singleQty" placeholder="차감 수량" value="1">
+        <select id="singleStrategy">
+            <option value="no-lock">no-lock</option>
+            <option value="optimistic">optimistic</option>
+            <option value="pessimistic">pessimistic</option>
+            <option value="redisson">redisson</option>
+        </select>
+    </div>
+    <button onclick="singleDecrease()">차감</button>
+    <pre id="singleResult"></pre>
+</div>
+
+<script>
+    const BASE = '';
+
+    const STRATEGY_DESCS = {
+        'no-lock':    '락 없이 재고를 차감합니다. @Version이 있어도 재시도가 없으므로 충돌 시 요청이 실패하고 최종 재고가 맞지 않을 수 있습니다.',
+        'optimistic': '@Version 충돌 시 최대 50회 재시도합니다. 충돌이 많으면 재시도가 증가해 응답 시간이 늘어납니다.',
+        'pessimistic':'SELECT FOR UPDATE로 DB 레벨 락을 잡습니다. 요청이 직렬화되므로 정확하지만 동시 처리량이 낮아집니다.',
+        'redisson':   'Redis 분산락으로 재고 차감을 직렬화합니다. JVM 외부 락이라 다중 서버 인스턴스에서도 안전합니다.',
+    };
+
+    function updateStrategyDesc() {
+        const s = document.getElementById('strategy').value;
+        document.getElementById('strategyDesc').textContent = STRATEGY_DESCS[s];
+    }
+
+    function productId() {
+        return document.getElementById('productId').value;
+    }
+
+    function display(id, data) {
+        document.getElementById(id).textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function loadStock() {
+        const id = productId();
+        if (!id) { alert('상품 ID를 입력하세요.'); return; }
+        const res = await fetch(`${BASE}/api/products/${id}`);
+        const json = await res.json();
+        const qty = json?.data?.quantity ?? '—';
+        document.getElementById('currentStock').textContent = qty;
+        return qty;
+    }
+
+    async function resetStock() {
+        const id = productId();
+        const qty = document.getElementById('resetQty').value;
+        if (!id || !qty) { alert('상품 ID와 수량을 입력하세요.'); return; }
+        const res = await fetch(`${BASE}/api/test/stock/${id}/reset?quantity=${qty}`, { method: 'POST' });
+        display('resetResult', await res.json());
+        await loadStock();
+    }
+
+    async function runConcurrentTest() {
+        const id = productId();
+        const strategy = document.getElementById('strategy').value;
+        const n = parseInt(document.getElementById('concurrency').value);
+        const qty = parseInt(document.getElementById('decreaseQty').value);
+
+        if (!id) { alert('상품 ID를 입력하세요.'); return; }
+
+        const btn = document.getElementById('runBtn');
+        btn.disabled = true;
+        btn.textContent = '실행 중...';
+
+        const log = document.getElementById('testLog');
+        log.textContent = `[${strategy}] ${n}개 요청 동시 발사 중...\n`;
+
+        document.getElementById('progressBar').style.width = '0%';
+        document.getElementById('resultSummary').style.display = 'none';
+
+        let successCount = 0;
+        let failCount = 0;
+        let completed = 0;
+
+        const startTime = Date.now();
+
+        // 모든 요청을 동시에 발사
+        const requests = Array.from({ length: n }, () =>
+            fetch(`${BASE}/api/test/stock/${id}/decrease/${strategy}?quantity=${qty}`, { method: 'POST' })
+                .then(r => r.json())
+                .then(json => {
+                    if (json.success) successCount++;
+                    else failCount++;
+                })
+                .catch(() => failCount++)
+                .finally(() => {
+                    completed++;
+                    document.getElementById('progressBar').style.width = `${(completed / n) * 100}%`;
+                })
+        );
+
+        await Promise.all(requests);
+
+        const elapsed = Date.now() - startTime;
+        const finalStock = await loadStock();
+
+        const expectedStock = (parseInt(document.getElementById('resetQty').value) || 0) - (successCount * qty);
+        const isCorrect = finalStock === expectedStock;
+        const rate = ((successCount / n) * 100).toFixed(1);
+
+        // 결과 표시
+        document.getElementById('successCount').textContent = successCount;
+        document.getElementById('failCount').textContent = failCount;
+        document.getElementById('successRate').textContent = rate + '%';
+        document.getElementById('finalStock').textContent = finalStock;
+        document.getElementById('elapsed').textContent = elapsed + 'ms';
+
+        const consistencyEl = document.getElementById('consistency');
+        const consistencyStatEl = document.getElementById('consistencyStat');
+        if (finalStock === 0 && successCount === n) {
+            consistencyEl.textContent = '✓ 정상';
+            consistencyStatEl.className = 'stat correct';
+        } else {
+            consistencyEl.textContent = '✗ 불일치';
+            consistencyStatEl.className = 'stat incorrect';
+        }
+
+        document.getElementById('resultSummary').style.display = 'flex';
+
+        log.textContent += `완료: 성공 ${successCount} / 실패 ${failCount} / 소요 ${elapsed}ms\n`;
+        log.textContent += `최종 재고: ${finalStock} (예상: 0)\n`;
+        log.textContent += isCorrect ? '데이터 정합성: 정상\n' : `데이터 정합성: 불일치\n`;
+
+        btn.disabled = false;
+        btn.textContent = '▶ 동시 요청 실행';
+    }
+
+    async function singleDecrease() {
+        const id = productId();
+        const qty = document.getElementById('singleQty').value;
+        const strategy = document.getElementById('singleStrategy').value;
+        if (!id) { alert('상품 ID를 입력하세요.'); return; }
+        const res = await fetch(`${BASE}/api/test/stock/${id}/decrease/${strategy}?quantity=${qty}`, { method: 'POST' });
+        display('singleResult', await res.json());
+        await loadStock();
+    }
+</script>
+</body>
+</html>
